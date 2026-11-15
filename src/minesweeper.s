@@ -70,34 +70,40 @@ BOARD           =   $60     ;   Starting address of the board           (8 x 8 =
 _minesweeper_init:
     lda     #8
     sta     PRNG_MOD
-    jsr     minesweeper_init_print
+    jsr     minesweeper_init_print                  ;       Print the init message.
 
 @MAINLOOP:
-    jsr     minesweeper_board_init
+    jsr     minesweeper_board_init                  ;       Initialize the board.
 
 @LOOP:
-    jsr     minesweeper_board_visible_draw
-    jsr     minesweeper_status_draw
-@LR:
-    lda     IB_READY
-    bne     @LR
+    jsr     minesweeper_board_visible_draw          ;       Draw the visible board.
+    jsr     minesweeper_status_draw                 ;       Print the stats.
 
-    jsr     minesweeper_buffer_parse
-    lda     MINE_TRIPPED
-    beq     @lose
-    jsr     minesweeper_checkwin
-    beq     @win
+@LR:                                                ;
+    lda     IB_READY                                ;       Wait for input buffer to be ready.
+    bne     @LR                                     ;
+
+    jsr     minesweeper_buffer_parse                ;       Parse the input buffer.
+
+    lda     MINE_TRIPPED                            ;       If a mine was tripped, end the game and restart.
+    beq     @lose                                   ;
+
+    jsr     minesweeper_checkwin                    ;       Check if player won.
+    beq     @win                                    ;
+
     bra     @LOOP
+
 @lose:
-    jsr     minesweeper_reveal_mines
-    jsr     minesweeper_lose
-    jsr     minesweeper_board_visible_draw
-    bra     @MAINLOOP
+    jsr     minesweeper_reveal_mines                ;       Reveal the mines.
+    jsr     minesweeper_lose                        ;       Print loe message.
+    jsr     minesweeper_board_visible_draw          ;       Draw the board.
+    bra     @MAINLOOP                               ;       Reset game.
+
 @win:
-    jsr     minesweeper_reveal_mines
-    jsr     minesweeper_win
-    jsr     minesweeper_board_visible_draw
-    bra     @MAINLOOP
+    jsr     minesweeper_reveal_mines                ;       Reveal the mines.
+    jsr     minesweeper_win                         ;       Print win message.
+    jsr     minesweeper_board_visible_draw          ;       Draw the board.
+    bra     @MAINLOOP                               ;       Reset game.
 
 ;   Input buffer parsing logic.
 minesweeper_buffer_parse:
@@ -361,6 +367,7 @@ minesweeper_board_init:
     
     rts
 
+;       Prints the visible board.
 minesweeper_board_visible_draw:
     lda     #' '
     jsr     _sys_uart_byte_write
@@ -424,6 +431,7 @@ minesweeper_board_visible_draw:
     bne     @loop_y
     rts
 
+;       Calculates the numbers for each cell
 minesweeper_calculate_numbers:
     lda     #$09
     sta     TMP1
@@ -465,16 +473,19 @@ minesweeper_calculate_numbers:
 @next_cell:
     inc     TMP1
     lda     TMP1
-    cmp     #$49                    ; 9 + 64 = dupa ultima celula
+    cmp     #$49
     bne     @cell
     rts
 
+
 minesweeper_adjacent:
     lda     ROW
+
     clc
     adc     DR, X
     cmp     #$08
     bcs     @out
+
     asl
     asl
     asl
@@ -487,12 +498,16 @@ minesweeper_adjacent:
     clc
     adc     TMP2
     adc     #9
+
     clc
     rts
+
 @out:
     sec
+
     rts
 
+;       Check if LOCATIONS_MINED + MINES == 64
 minesweeper_checkwin:
     lda     LOCATIONS_MINED
     clc
@@ -501,7 +516,7 @@ minesweeper_checkwin:
 
     rts
 
-;   shows the cell at given position.
+;       Shows the cell at given position.
 minesweeper_cell_show:
     lda     BOARD, Y
     pha
@@ -512,7 +527,7 @@ minesweeper_cell_show:
     pla
     rts
 
-;   Prints the status of the game and the prompt.
+;       Prints the status of the game and the prompt.
 minesweeper_status_draw:
     lda     #<msg_locations_mined
     sta     ZP_STRING_BUFFER
@@ -526,7 +541,6 @@ minesweeper_status_draw:
     lda     #>DEC2STR
     sta     ZP_STRING_BUFFER + 1
     jsr     _sys_uart_string_write
-
     lda     #<msg_prompt
     sta     ZP_STRING_BUFFER
     lda     #>msg_prompt
@@ -566,15 +580,6 @@ minesweeper_help:
     jsr     _sys_uart_string_write
     rts
 
-minesweeper_quit:
-    lda     #<msg_quit
-    sta     ZP_STRING_BUFFER
-    lda     #>msg_quit
-    sta     ZP_STRING_BUFFER + 1
-    jsr     _sys_uart_string_write
-    dec     IB_READY
-    jmp     (HOME)
-
 minesweeper_init_print:
     lda     #<msg_init
     sta     ZP_STRING_BUFFER
@@ -582,3 +587,14 @@ minesweeper_init_print:
     sta     ZP_STRING_BUFFER + 1
     jsr     _sys_uart_string_write
     rts
+
+;       Quit.
+minesweeper_quit:
+    lda     #<msg_quit
+    sta     ZP_STRING_BUFFER
+    lda     #>msg_quit
+    sta     ZP_STRING_BUFFER + 1
+    jsr     _sys_uart_string_write
+
+    dec     IB_READY                        ;       IB_READY = xFF (input buffer can be read only once this way)
+    jmp     (HOME)                          ;       Jump HOME.
