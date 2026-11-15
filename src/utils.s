@@ -10,6 +10,7 @@
 
 .code
 
+;       Generates a pseudo random number (LFSR) contained within [0, PRNG_MOD] and returns it in A.
 .export _sys_prng
 _sys_prng:
     lda     PRNG_SEED
@@ -26,37 +27,7 @@ _sys_prng:
 
     rts
 
-.export _sys_prng_old
-_sys_prng_old:
-    lda     PRNG_SEED
-    
-    asl
-    eor     PRNG_SEED
-    asl
-    eor     PRNG_SEED
-    asl
-    eor     PRNG_SEED
-    asl
-    eor     PRNG_SEED
-    asl
-    eor     PRNG_SEED
-    asl
-    eor     PRNG_SEED
-    asl
-    eor     PRNG_SEED
-    asl
-    eor     PRNG_SEED
-    sta     PRNG_SEED
-
-@mod:
-    sec
-@modloop:
-    sbc     PRNG_MOD
-    bcs     @modloop
-    adc     PRNG_MOD
-
-    rts
-
+;       Converts a byte to a string at (DEC2STR[0...3])
 .export _sys_dec2str
 _sys_dec2str:
     pha
@@ -65,15 +36,15 @@ _sys_dec2str:
 
     ldx     #0
     stx     DEC2STR + 3             ;   NUM2STR[3] = '\0'
-@sute:
+@hundreds:
     cmp     #100
-    bcc     @sute_end
+    bcc     @hundreds_end
     sec
     sbc     #100
     inx
-    bra     @sute
+    bra     @hundreds
 
-@sute_end:
+@hundreds_end:
     tay
     txa
     clc
@@ -82,20 +53,21 @@ _sys_dec2str:
 
     ldx     #0
     tya
-@zeci:
+@tens:
     cmp     #10
-    bcc     @zeci_end
+    bcc     @tens_end
     sec
     sbc     #10
     inx
-    bra     @zeci
-@zeci_end:
+    bra     @tens
+@tens_end:
     tay
     txa
     clc
     adc     #'0'
     sta     DEC2STR + 1             ;   NUM2STR[1] = A / 10 % 10 + '0'
 
+@units:
     tya
     clc
     adc     #'0'
@@ -107,6 +79,7 @@ _sys_dec2str:
     rts
 
 
+;       Computes the CRC16Modbus for a string whose address sits in ZP_STRING_BUFFER
 .export _sys_crc16_modbus
 _sys_crc16_modbus:
     lda     #$FF                    ;
@@ -143,6 +116,7 @@ _sys_crc16_modbus:
 @end:
     rts
 
+;       Compares CRC and CRC_COMPARE memory locations.
 .export _sys_crc16modbus_cmp
 _sys_crc16modbus_cmp:
 @lbyte:
