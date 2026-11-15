@@ -11,7 +11,7 @@
 ;   VARIABILE DE SISTEM        [$0200 - $0FFF]
 .define IB_BASE                 $0200   ;   input buffer ($0200 - $02FF)
 .define IB_IDX                  $0300   ;   ib_base current position
-.define IB_IDX_TMP              $0301   ;   ib_base current position
+.define IB_IDX_LEN              $0301   ;   ib_base length
 .define IB_READY                $0302   ;   status byte to check wether input buffer is meant to be read
 .define IRQ_STATUS              $0303   ;   last IRQ status byte
 .define CRC                     $0304   ;   crc16 result
