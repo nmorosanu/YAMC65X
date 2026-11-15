@@ -8,6 +8,9 @@
 .include    "./inc/memory.inc"
 
 .code
+
+;       Initialization and configuration of the attached peripherals
+;       Will need additional tweaking according to what new peripherals are installed.
 .export _sys_peripherals_config
 _sys_peripherals_config:
     ;       =================
@@ -32,11 +35,13 @@ _sys_peripherals_config:
 
     ;       ==================
     ;       LCD INITIALIZATION
+    ;           (DISABLED)
     ;       ==================
     ;jsr     _lcd_init
 
     rts
 
+;       Initialization sequence for the LCD (4-bit, no cursor)
 .export _sys_lcd_init
 _sys_lcd_init:
     jsr     _sys_lcd_delay
@@ -56,6 +61,7 @@ _sys_lcd_init:
     jsr     _sys_lcd_command        ;
     rts
 
+;       Software delay for the LCD
 .export     _sys_lcd_delay
 _sys_lcd_delay:   
     ldx     #$FF
@@ -64,6 +70,7 @@ _sys_lcd_delay:
     bne     @dx
     rts
 
+;       Clear the LCD.
 .export _sys_lcd_clear
 _sys_lcd_clear:
     pha
@@ -74,21 +81,25 @@ _sys_lcd_clear:
     pla
     rts
 
+;       Sends a command to the LCD
 .export _sys_lcd_command
 _sys_lcd_command:
-    sta     $00
+
+    ;       Send high byte.
+    pha
+
     and     #$F0
     ora     #$08
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
-
     and     #$F0
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
 
-    lda     $00
+    ;       Send low byte.
+    pla
+    pha
+
     rol
     rol
     rol
@@ -96,31 +107,34 @@ _sys_lcd_command:
     and     #$F0
     ora     #$08
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
-
     and     #$F0
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
+
+    pla
 
     rts
 
+;       Sends a byte be displayed to the LCD
 .export _sys_lcd_byte_write
 _sys_lcd_byte_write:
-    sta     $00
+
+    ;       Send high byte.
+    pha
+
     and     #$F0
     ora     #$0C
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
-
     and     #$F4
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
 
-    lda     $00
+    ;       Send low byte.
+    pla
+    pha
+
     rol
     rol
     rol
@@ -128,17 +142,16 @@ _sys_lcd_byte_write:
     and     #$F0
     ora     #$0C
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
-
     and     #$F4
     sta     VIA_PORTB
-
     jsr     _sys_lcd_delay
-    lda     $00
+
+    pla
 
     rts
 
+;       Writes the string whose address is stored in ZP_STRING_BUFFER, to the LCD
 .export _sys_lcd_string_write
 _sys_lcd_string_write:  
     ldy     #$00
@@ -153,16 +166,18 @@ _sys_lcd_string_write:
 @end:       
     rts
 
+;       Prints a new line
 .export _sys_uart_newline
 _sys_uart_newline:
     pha
-    lda     #$0D
-    jsr     _sys_uart_byte_write
-    lda     #$0A
-    jsr     _sys_uart_byte_write
+    lda     #$0D                        ;
+    jsr     _sys_uart_byte_write        ;       Send CR.
+    lda     #$0A                        ;
+    jsr     _sys_uart_byte_write        ;       Send LF.
     pla
     rts
 
+;       Waits for one byte from ACIA.
 .export _sys_uart_byte_read
 _sys_uart_byte_read:
     pha
@@ -175,6 +190,7 @@ _sys_uart_byte_read:
 
     rts
 
+;       Writes a byte to ACIA
 .export _sys_uart_byte_write
 _sys_uart_byte_write:   
     sta     ACIA_DATA
@@ -186,70 +202,66 @@ _sys_uart_byte_write:
     pla
     rts
 
+;       Writes the string whose address is stored in ZP_STRING_BUFFER, to the ACIA
 .export _sys_uart_string_write
 _sys_uart_string_write:
     ldy     #$00
 @loop:      
     lda     (ZP_STRING_BUFFER), y
     beq     @end
-
     sta     ACIA_DATA
     lda     #$FF
 @b0:
     dec
     bne     @b0
     iny
-
     bra     @loop
-
 @end:       
     rts
 
+;       ACIA IRQ
 .export     acia_irq
 acia_irq:   
-    lda     #$FF
-    sta     VIA_PORTA
-    sta     VIA_PORTB
-
 @poll:                                  ;
     lda     ACIA_STATUS                 ;
-    bit     #$08                        ;   Polling pana cand octetul este valid
+    bit     #$08                        ;       Poll until the byte is valid.
     beq     @poll                       ;
     lda     ACIA_DATA                   ;
 
-    ldx     IB_IDX
-    sta     IB_BASE, x
+    ldx     IB_IDX                      ;
+    sta     IB_BASE, x                  ;       Store the recieved character in the input buffer.
 
     cmp     #$0D                        ;
-    beq     @CR                         ;   CR?
+    beq     @CR                         ;       CR?
 
     cmp     #$7F                        ;
     beq     @DEL                        ;
-    cmp     #$08                        ;   DEL sau BS?
+    cmp     #$08                        ;       DEL sau BS?
     beq     @DEL                        ;
 
-    jsr     _sys_uart_byte_write        ;
-    inx                                 ;
-    bra     @end                        ;
+    jsr     _sys_uart_byte_write        ;       Write back the recieved character.
+    inx                                 ;       Increment the input buffer index.
+    bra     @end                        ;       End IRQ.
 
 @CR:                                    ;
-    stz     IB_READY                    ;
-    jsr     _sys_uart_byte_write        ;   Input buffer can be read by the running program
-    lda     #$0A                        ;   
-    jsr     _sys_uart_byte_write        ;
-    ;stx     IB_IDX_TMP                  ;   Store the current index for later use
-    ldx     #$00                        ;   Reset the input buffer index
+    jsr     _sys_uart_byte_write        ;       Send CR.
+    lda     #$0A                        ;
+    jsr     _sys_uart_byte_write        ;       Send LF.
+
+    ldx     #$00                        ;       Reset the input buffer index.
+    stx     IB_IDX_LEN                  ;       Store the index pointing at the end of the input buffer.
+    stz     IB_READY                    ;       Input buffer can be read by the running program.
 @DEL:
     txa                                 ;
-    beq     @end                        ;   if (IB_IDX == 0)
-    dex                                 ;       return
+    beq     @end                        ;       if IB_IDX == 0  =>  End IRQ.
+    dex                                 ;
 
-    lda     #$08
-    jsr     _sys_uart_byte_write
-    lda     #$20
-    jsr     _sys_uart_byte_write
-    lda     #$08
-    jsr     _sys_uart_byte_write
+    lda     #$08                        ;
+    jsr     _sys_uart_byte_write        ;       Send BS.
+    lda     #$20                        ;
+    jsr     _sys_uart_byte_write        ;       Send ' '.
+    lda     #$08                        ;   
+    jsr     _sys_uart_byte_write        ;       Send BS.
 @end:
     stx     IB_IDX
 
