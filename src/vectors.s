@@ -41,29 +41,36 @@ NMI:
 
 .export RESET
 RESET:      
+    ;   =====================================
+    ;       Initialization of the system.
+    ;   =====================================
     sei                                     ;
-    ldx     #$FF                            ;   
-    txs                                     ;   init stiva
-    cld                                     ;   decimal mode dezactivat
-    jsr     _sys_peripherals_config
+    ldx     #$FF                            ;       Stack init.
+    txs                                     ;
+
+    cld                                     ;       Disable decimal mode.
+    jsr     _sys_peripherals_config         ;       Configure peripherals.
+
+    ;   =====================================
+    ;           Reset system variables.
+    ;   =====================================
     stz     IB_IDX
     stx     IB_READY
     lda     #$A5
     sta     PRNG_SEED
     lda     #8
     sta     PRNG_MOD
-    cli
 
 _HOME:
     sei                                     ;
     ldx     #$FF                            ;
     txs                                     ;
 
-    lda     #<msg_sys_init
-    sta     ZP_STRING_BUFFER
-    lda     #>msg_sys_init
-    sta     ZP_STRING_BUFFER + 1
-    jsr     _sys_uart_string_write
+    lda     #<msg_sys_init                  ;
+    sta     ZP_STRING_BUFFER                ;
+    lda     #>msg_sys_init                  ;       Print the initialization message.
+    sta     ZP_STRING_BUFFER + 1            ;
+    jsr     _sys_uart_string_write          ;
 
     cli                                     ;
 PROMPT:
@@ -73,19 +80,19 @@ PROMPT:
     sta     ZP_STRING_BUFFER + 1
     jsr     _sys_uart_string_write
 @loop_ib_ready:                             ;
-    lda     IB_READY                        ;   Wait for command.
+    lda     IB_READY                        ;       Wait for input buffer to be ready.
     bne     @loop_ib_ready                  ;
 @parse:
     sei                                     ;
     ldx     #$FF                            ;
-    txs                                     ;   Reset stack.
+    txs                                     ;       Reset the stack.
     cli                                     ;
 
     dec     IB_READY
     lda     IB_BASE
 
     cmp     #'h'                            ;
-    beq     @help                           ;   Print help panel.
+    beq     @help                           ;       Print the help message.
 
     cmp     #'0'
     bcc     @invalid_request
@@ -93,16 +100,16 @@ PROMPT:
     bcs     @invalid_request
 
     sec                                     ;
-    sbc     #'0'                            ;   Convert ASCII value to digit.
-    and     #$03                            ;   Restrict values to [0, 3]
-    asl                                     ;   A = A * 2, because addresses are 16-bit.
+    sbc     #'0'                            ;       Convert ASCII value to digit.
+    and     #$03                            ;       Restrict values to [0, 3]
+    asl                                     ;       A = A * 2, because addresses are 16-bit.
 
-    tax
-    lda     programs_table, X
-    sta     $00
-    lda     programs_table + 1, X
-    sta     $01
-    jmp     ($00)                           ;   jump to program.
+    tax                                     ;
+    lda     programs_table, X               ;
+    sta     $00                             ;       Load offset.
+    lda     programs_table + 1, X           ;
+    sta     $01                             ;
+    jmp     ($00)                           ;       Jump to program.
 
 @invalid_request:
     lda     #<msg_sys_invalid_request
@@ -112,7 +119,7 @@ PROMPT:
     jsr     _sys_uart_string_write
     bra     PROMPT
 
-@help:  
+@help:
     lda     #<msg_sys_help
     sta     ZP_STRING_BUFFER
     lda     #>msg_sys_help
