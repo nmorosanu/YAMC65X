@@ -31,10 +31,15 @@ programs_table:
 .word _word_guesser_init
 .word _minesweeper_init
 .word _HOME
-
-.import _exit
+.word _HOME
+.word _HOME
+.word _HOME
+.word _HOME
+.word _HOME
+.word _HOME
 
 .code
+
 .export NMI
 NMI:
     rti
@@ -101,7 +106,6 @@ PROMPT:
 
     sec                                     ;
     sbc     #'0'                            ;       Convert ASCII value to digit.
-    and     #$03                            ;       Restrict values to [0, 3]
     asl                                     ;       A = A * 2, because addresses are 16-bit.
 
     tax                                     ;

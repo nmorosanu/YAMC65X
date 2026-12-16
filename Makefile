@@ -58,8 +58,8 @@ prg:  $(FIRMWARE)
 	@echo "[Sending data over UART]"
 	python3 uartup.py
 
-.PHONY: ru
-ru:	$(FIRMWARE)
+.PHONY: wr
+wr:	$(FIRMWARE)
 	@echo "[Programming EEPROM]"
 	minipro -p AT28C256 -w $(DIR_BIN)/$(FIRMWARE) -u
 
@@ -70,11 +70,12 @@ pldu: $(DCD_PLD)
 
 .PHONY: rd
 rd:
+	@mkdir $(DIR_DEBUG)
 	@echo "[Dumping EEPROM]"
 	minipro -p AT28C256 -r $(DIR_DEBUG)/$(FIRMWARE).dumped
 
-.PHONY: re
-re:
+.PHONY: erase
+erase:
 	@echo "[Erasing EEPROM]"
 	minipro -p AT28C256 -E
 

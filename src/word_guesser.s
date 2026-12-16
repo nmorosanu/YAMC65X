@@ -103,7 +103,6 @@ MAINLOOP:
     sta     WORD_HIDDEN_PTR + 1
 
     jsr     word_guesser_word_buffer_load           ;       Load the word into the buffer.
-
 @loop:
     jsr     word_guesser_status_print               ;       Print stats.
 

@@ -75,10 +75,10 @@ DECK_BASE       =   $06     ;   Starting address of the deck to be used.
 ;   Initialization
 .export _blackjack_init
 _blackjack_init:
-    lda     #<msg_init
-    sta     ZP_STRING_BUFFER
-    lda     #>msg_init
-    sta     ZP_STRING_BUFFER + 1
+    lda     #<msg_init                                  ;
+    sta     ZP_STRING_BUFFER                            ;
+    lda     #>msg_init                                  ;       Print the initialization message.
+    sta     ZP_STRING_BUFFER + 1                        ;
     jsr     _sys_uart_string_write
 @MAINLOOP:
     stz     DRAWING_DONE                                ;       If DRAWING_DONE != 0 then calculate results.

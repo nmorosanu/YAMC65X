@@ -18,9 +18,9 @@ _sys_peripherals_config:
     ;       =================
     lda     #$FF
     sta     VIA_DDRA            ;
-    sta     VIA_DDRB            ;   PORTA = 0x00    (OUTPUT)
-    stz     VIA_PORTA           ;   PORTB = 0x00    (OUTPUT)
-    stz     VIA_PORTB           ;
+    sta     VIA_DDRB            ;   PORTA and PORTB full output
+    sta     VIA_PORTA
+    sta     VIA_PORTB
 
     ;       ==================
     ;       ACIA CONFIGURATION
@@ -28,7 +28,7 @@ _sys_peripherals_config:
     stz     ACIA_STATUS         ;   soft reset
 
     lda     #$10                ;
-    sta     ACIA_CONTROL        ;   1 stop bit, 8-bit word, 19200bps
+    sta     ACIA_CONTROL        ;   1 stop bit, 8-bit word, 115200bps
 
     lda     #$09                ;
     sta     ACIA_COMMAND        ;   
@@ -44,6 +44,7 @@ _sys_peripherals_config:
 ;       Initialization sequence for the LCD (4-bit, no cursor)
 .export _sys_lcd_init
 _sys_lcd_init:
+
     jsr     _sys_lcd_delay
     lda     #$33                    ;
     jsr     _sys_lcd_command        ;
@@ -59,32 +60,37 @@ _sys_lcd_init:
     jsr     _sys_lcd_command        ;
     lda     #$80                    ;
     jsr     _sys_lcd_command        ;
+
     rts
 
 ;       Software delay for the LCD
 .export     _sys_lcd_delay
 _sys_lcd_delay:   
+    sei
     ldx     #$FF
 @dx:
     dex
     bne     @dx
+    cli
     rts
 
 ;       Clear the LCD.
 .export _sys_lcd_clear
 _sys_lcd_clear:
+    sei
     pha
     lda     #$01
     jsr     _sys_lcd_command
     lda     #$80
     jsr     _sys_lcd_command
     pla
+    cli
     rts
 
 ;       Sends a command to the LCD
 .export _sys_lcd_command
 _sys_lcd_command:
-
+    sei
     ;       Send high byte.
     pha
 
@@ -113,13 +119,14 @@ _sys_lcd_command:
     jsr     _sys_lcd_delay
 
     pla
+    cli
 
     rts
 
 ;       Sends a byte be displayed to the LCD
 .export _sys_lcd_byte_write
 _sys_lcd_byte_write:
-
+    sei
     ;       Send high byte.
     pha
 
@@ -148,12 +155,14 @@ _sys_lcd_byte_write:
     jsr     _sys_lcd_delay
 
     pla
+    cli
 
     rts
 
 ;       Writes the string whose address is stored in ZP_STRING_BUFFER, to the LCD
 .export _sys_lcd_string_write
 _sys_lcd_string_write:  
+    sei
     ldy     #$00
 @loop:      lda     (ZP_STRING_BUFFER), y
     beq     @end
@@ -164,22 +173,26 @@ _sys_lcd_string_write:
     bra     @loop
 
 @end:       
+    cli
     rts
 
 ;       Prints a new line
 .export _sys_uart_newline
 _sys_uart_newline:
+    sei
     pha
     lda     #$0D                        ;
     jsr     _sys_uart_byte_write        ;       Send CR.
     lda     #$0A                        ;
     jsr     _sys_uart_byte_write        ;       Send LF.
     pla
+    cli
     rts
 
 ;       Waits for one byte from ACIA.
 .export _sys_uart_byte_read
 _sys_uart_byte_read:
+    sei
     pha
 @poll:
     lda     ACIA_STATUS
@@ -187,36 +200,40 @@ _sys_uart_byte_read:
     beq     @poll
 
     lda     ACIA_DATA
-
+    cli
     rts
 
 ;       Writes a byte to ACIA
 .export _sys_uart_byte_write
 _sys_uart_byte_write:   
+    sei
     sta     ACIA_DATA
     pha
-    lda     #$FF
+    lda     #$80
 @b0:
     dec
     bne     @b0
     pla
+    cli
     rts
 
 ;       Writes the string whose address is stored in ZP_STRING_BUFFER, to the ACIA
 .export _sys_uart_string_write
 _sys_uart_string_write:
+    sei
     ldy     #$00
 @loop:      
     lda     (ZP_STRING_BUFFER), y
     beq     @end
     sta     ACIA_DATA
-    lda     #$FF
+    lda     #$80
 @b0:
     dec
     bne     @b0
     iny
     bra     @loop
 @end:       
+    cli
     rts
 
 ;       ACIA IRQ
