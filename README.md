@@ -1,6 +1,8 @@
 # ***YAMC65X (Microcomputer 65X)***
 *"Yet another microcomputer using the W65C02 CPU"*
 
+You can see a detailed description of the system's design on gitlab pages -> [https://morosanu.gitlab.io/site](https://morosanu.gitlab.io/site)
+
 **As the project advances, there will be more software and hardware capabilities added and polished.**
 
 ### Compiling / Simulating

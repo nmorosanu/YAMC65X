@@ -30,7 +30,7 @@ programs_table:
 .word _blackjack_init
 .word _word_guesser_init
 .word _minesweeper_init
-.word _HOME
+.word _check0
 .word _HOME
 .word _HOME
 .word _HOME
@@ -39,6 +39,27 @@ programs_table:
 .word _HOME
 
 .code
+
+_check0:
+    sei
+
+    ldx     #$FF
+    
+    ;   first pulse to signal the timer to begin
+    stz     VIA_PORTA
+    stx     VIA_PORTA
+    phx
+
+    ;   function to be benchmarked
+    jsr     _sys_lcd_init
+
+    ;   second pulse to signal the timer to end
+    plx
+    stz     VIA_PORTA
+    stx     VIA_PORTA
+
+    cli
+    jmp     (HOME)
 
 .export NMI
 NMI:
